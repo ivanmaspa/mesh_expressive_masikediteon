@@ -42,7 +42,7 @@ async def cdz_list() -> str:
 
 @mcp.tool()
 async def cdz_get(challenge_url: str) -> str:
-    """Read a CDZ challenge and its task content."""
+    """Read challenge metadata; use cdz_start to receive the actual task payload."""
     validate_url(challenge_url)
     return json.dumps(await call_phone("cdz_get", {"challenge_url": challenge_url}), ensure_ascii=False)
 
