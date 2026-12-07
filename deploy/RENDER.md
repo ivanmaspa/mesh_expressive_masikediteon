@@ -26,9 +26,11 @@ The Streamable HTTP endpoint is:
 
 `https://mesh-cdz-mcp.onrender.com/mcp`
 
-Add it as a remote MCP server in ChatGPT settings if your plan/workspace
-supports custom connectors. The repository cannot register a connector in a
-ChatGPT account automatically.
+Configure the MCP endpoint with **Bearer token** authentication using the
+`MCP_ACCESS_TOKEN` value copied above. The server rejects unauthenticated
+requests. Add it as a remote MCP server in ChatGPT settings if your
+plan/workspace supports custom connectors. The repository cannot register a
+connector in a ChatGPT account automatically.
 
 ## Test
 
