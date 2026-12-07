@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.Protocol
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Retrofit
@@ -94,6 +95,9 @@ class CdzSolveClient private constructor(
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            // uchebnik.mos.ru intermittently rejects negotiated HTTP/2 with HTTP 505.
+            // Pin this client to HTTP/1.1; other app APIs keep normal negotiation.
+            .protocols(listOf(Protocol.HTTP_1_1))
             .followRedirects(false)
             .followSslRedirects(false)
             .connectTimeout(20, TimeUnit.SECONDS)
