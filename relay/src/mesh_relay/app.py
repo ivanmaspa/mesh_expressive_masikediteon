@@ -23,7 +23,7 @@ def db() -> Iterator[sqlite3.Connection]:
     con = sqlite3.connect(DB, timeout=15)
     con.row_factory = sqlite3.Row
     try:
-            con.execute("""CREATE TABLE IF NOT EXISTS commands (
+        con.execute("""CREATE TABLE IF NOT EXISTS commands (
             id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL,
             result TEXT, created REAL NOT NULL, updated REAL NOT NULL
         )""")
