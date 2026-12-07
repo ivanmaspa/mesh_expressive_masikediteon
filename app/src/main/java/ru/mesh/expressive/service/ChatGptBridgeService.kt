@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.google.gson.JsonObject
@@ -112,8 +113,13 @@ class ChatGptBridgeService : Service() {
         }
         val url = args.get("challenge_url")?.asString ?: error("Missing challenge_url")
         val client = CdzSolveClient.create(this, sessions, url)
+        val parsedPage = Uri.parse(client.pageUrl)
+        require(parsedPage.scheme == "https" && parsedPage.host == "uchebnik.mos.ru") {
+            "Разрешён только официальный домен uchebnik.mos.ru"
+        }
+        val challenge = CdzSolveClient.challengeOf(client.pageUrl)
+            ?: error("Invalid challenge URL")
         client.ensureSession()
-        val challenge = CdzSolveClient.challengeOf(client.pageUrl) ?: error("Invalid challenge URL")
         return when (op) {
             "cdz_get" -> client.challengeInfo(challenge)
             "cdz_start" -> client.startAttempt(challenge)
