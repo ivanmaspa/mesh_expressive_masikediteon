@@ -1,5 +1,4 @@
-# Render Blueprint: deploy relay + remote MCP server.
-# Render creates one shared random pairing token for both services.
+# Render Blueprint: deploy relay + authenticated remote MCP server.
 services:
   - type: web
     name: mesh-cdz-relay
@@ -32,6 +31,8 @@ services:
           type: web
           name: mesh-cdz-relay
           envVarKey: MESH_PAIR_TOKEN
+      - key: MCP_ACCESS_TOKEN
+        generateValue: true
       - key: MESH_RELAY_URL
         value: https://mesh-cdz-relay.onrender.com
       - key: PORT
