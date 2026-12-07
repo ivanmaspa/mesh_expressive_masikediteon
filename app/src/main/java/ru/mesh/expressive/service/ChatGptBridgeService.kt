@@ -137,7 +137,7 @@ class ChatGptBridgeService : Service() {
 
     private fun notification(message: String): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle("МЭШ Expressive · ChatGPT")
             .setContentText(message).setOngoing(true).build()
 
