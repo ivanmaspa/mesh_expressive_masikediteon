@@ -388,22 +388,24 @@ internal fun parseAiScriptResponse(rawScript: String, tasks: List<CdzTask>): Cdz
  * instead of answer.options[].content[].table.
  */
 private fun parseQuestionTable(question: JSONArray): CdzTable? {
-    fun findTable(value: Any?): JSONObject? = when (value) {
-        is JSONObject -> {
-            value.optJSONObject("table")?.let { return it }
-            val keys = value.keys()
-            while (keys.hasNext()) {
-                findTable(value.opt(keys.next()))?.let { return it }
+    fun findTable(value: Any?): JSONObject? {
+        when (value) {
+            is JSONObject -> {
+                value.optJSONObject("table")?.let { return it }
+                val keys = value.keys()
+                while (keys.hasNext()) {
+                    val found = findTable(value.opt(keys.next()))
+                    if (found != null) return found
+                }
             }
-            null
-        }
-        is JSONArray -> {
-            for (index in 0 until value.length()) {
-                findTable(value.opt(index))?.let { return it }
+            is JSONArray -> {
+                for (index in 0 until value.length()) {
+                    val found = findTable(value.opt(index))
+                    if (found != null) return found
+                }
             }
-            null
         }
-        else -> null
+        return null
     }
 
     val tableJson = findTable(question) ?: return null
