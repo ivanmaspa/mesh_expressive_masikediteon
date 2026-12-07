@@ -225,9 +225,16 @@ internal fun buildCdzPromptText(
                     sb.append("  Тип answer: словарь {$gHints}\n")
                 }
             }
-            task.type == "answer/table" -> {
-                parseTable(task.answer)?.let { table ->
-                    sb.append("  Таблица (координаты строка,столбец от 0):\n")
+            task.type == "answer/table" || parseQuestionTable(task.question) != null -> {
+                // Usually the table is stored in answer.options[].content[].table.
+                // Some assignments put it in question_elements instead; support both
+                // so the AI prompt never silently drops the table itself.
+                val table = parseTable(task.answer) ?: parseQuestionTable(task.question)
+                if (table == null) {
+                    sb.append("  Таблица: структура получена, но её ячейки не удалось разобрать.\\n")
+                } else {
+                    sb.append("  Таблица (${table.rows} строк × ${table.columns} столбцов; координаты с нуля):\\n")
+                    sb.append("  Заголовки: строки=${if (table.columnHeaders) "да" else "нет"}, столбцы=${if (table.rowHeaders) "да" else "нет"}.\\n")
                     val inputCoords = mutableListOf<String>()
                     for (r in 0 until table.rows) {
                         val cols = mutableListOf<String>()
@@ -235,15 +242,17 @@ internal fun buildCdzPromptText(
                             if (table.isInput(r, c)) {
                                 val coord = "$r,$c"
                                 inputCoords += coord
-                                cols += "[ввод $coord]"
+                                cols += "[ПОЛЕ ВВОДА $coord]"
                             } else {
-                                cols += table.value(r, c).ifBlank { "-" }
+                                cols += table.value(r, c).ifBlank { "[пустая ячейка]" }
                             }
                         }
-                        sb.append("    ").append(cols.joinToString(" | ")).append('\n')
+                        sb.append("    | ").append(cols.joinToString(" | ")).append(" |\\n")
                     }
                     if (mode == CdzPromptMode.SCRIPT && inputCoords.isNotEmpty()) {
-                        sb.append("  Тип answer: словарь {${inputCoords.joinToString(", ") { "\"$it\": \"<ответ>\"" }}}\n")
+                        sb.append("  Заполни все координаты полей ввода. Тип answer: объект {")
+                            .append(inputCoords.joinToString(", ") { "\"$it\": \"<ответ>\"" })
+                            .append("}.\\n")
                     }
                 }
             }
@@ -372,6 +381,33 @@ internal fun parseAiScriptResponse(rawScript: String, tasks: List<CdzTask>): Cdz
         totalInScript = entries.size,
         warnings = warnings,
     )
+}
+
+/**
+ * Fallback for assignments whose table markup is embedded in question_elements
+ * instead of answer.options[].content[].table.
+ */
+private fun parseQuestionTable(question: JSONArray): CdzTable? {
+    fun findTable(value: Any?): JSONObject? = when (value) {
+        is JSONObject -> {
+            value.optJSONObject("table")?.let { return it }
+            val keys = value.keys()
+            while (keys.hasNext()) {
+                findTable(value.opt(keys.next()))?.let { return it }
+            }
+            null
+        }
+        is JSONArray -> {
+            for (index in 0 until value.length()) {
+                findTable(value.opt(index))?.let { return it }
+            }
+            null
+        }
+        else -> null
+    }
+
+    val tableJson = findTable(question) ?: return null
+    return parseTable(JSONObject().put("table", tableJson))
 }
 
 private fun parseScriptEntries(jsonText: String): List<Pair<Int, Any?>>? {
