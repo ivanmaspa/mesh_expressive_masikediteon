@@ -31,6 +31,8 @@ jobs:
         run: pytest -q relay/tests
       - name: Install MCP server
         run: pip install -e "./mcp-server"
+      - name: Test MCP authentication
+        run: pytest -q mcp-server/tests
       - name: Compile Python packages
         run: python -m compileall -q relay/src mcp-server/src
       - name: Build relay image
