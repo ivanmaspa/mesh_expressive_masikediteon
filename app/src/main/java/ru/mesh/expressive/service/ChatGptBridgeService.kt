@@ -93,7 +93,23 @@ class ChatGptBridgeService : Service() {
     private suspend fun execute(command: JsonObject): JsonObject {
         val op = command.get("operation")?.asString ?: error("Missing operation")
         val args = command.getAsJsonObject("payload") ?: JsonObject()
-        if (op == "cdz_list") error("Список ЦДЗ пока не подключён: передайте ссылку на задание.")
+        if (op == "cdz_list") {
+            val assignments = sessions.cachedHomeworkList.orEmpty()
+                .filter { it.hasDigitalTest && !it.digitalTestUrl.isNullOrBlank() }
+                .map { item ->
+                    JsonObject().apply {
+                        addProperty("subject", item.subject)
+                        addProperty("description", item.description)
+                        addProperty("date", item.date)
+                        addProperty("due_date", item.dueDate)
+                        addProperty("url", item.digitalTestUrl)
+                    }
+                }
+            return JsonObject().apply {
+                add("assignments", com.google.gson.Gson().toJsonTree(assignments).asJsonArray)
+                addProperty("source", "app_cache")
+            }
+        }
         val url = args.get("challenge_url")?.asString ?: error("Missing challenge_url")
         val client = CdzSolveClient.create(this, sessions, url)
         client.ensureSession()
