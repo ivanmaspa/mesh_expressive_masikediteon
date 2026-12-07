@@ -11,7 +11,7 @@ the relay awake and consumes the workspace's monthly free instance hours.
 ## Deploy
 
 1. Open Render and choose **New → Blueprint**.
-2. Select this repository and branch `feature/chatgpt-cdz-mcp-bridge`.
+2. Select this repository and branch `feature/masik-cdz-ai-table-http505`.
 3. Render reads `render.yaml` and creates `mesh-cdz-relay` and
    `mesh-cdz-mcp`. The relay stores its SQLite queue under `/tmp`, which is ephemeral on Render Free. Queue data can disappear when the instance restarts or spins down.
 4. Wait until both services are healthy.
