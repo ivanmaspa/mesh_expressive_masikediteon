@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import uvicorn
@@ -74,8 +75,24 @@ async def call_phone(operation: str, payload: dict[str, Any] | None = None) -> A
 
 
 def validate_url(value: str) -> None:
-    if not value.startswith("https://uchebnik.mos.ru/") or "/exam/challenge/" not in value:
-        raise ValueError("Only uchebnik.mos.ru challenge URLs are accepted")
+    parsed = urlparse(value)
+    if parsed.scheme != "https" or parsed.hostname != "uchebnik.mos.ru":
+        raise ValueError("Only HTTPS links from uchebnik.mos.ru are accepted")
+
+    # Homework often stores a launcher URL whose activity_url query parameter
+    # contains the actual challenge page. Validate the decoded destination too.
+    candidates = [parsed]
+    activity_url = parse_qs(parsed.query).get("activity_url", [])
+    if activity_url:
+        candidates.append(urlparse(activity_url[0]))
+
+    if not any(
+        candidate.scheme == "https"
+        and candidate.hostname == "uchebnik.mos.ru"
+        and "/exam/challenge/" in candidate.path
+        for candidate in candidates
+    ):
+        raise ValueError("The link does not contain an official CDZ challenge URL")
 
 
 @mcp.tool()
