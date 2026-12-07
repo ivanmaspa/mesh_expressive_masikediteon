@@ -3061,7 +3061,9 @@ class MeshMainViewModel(
             val effectiveUrl = resolvedUrl.ifBlank { url }
             val isChallenge = effectiveUrl.contains("/exam/challenge/")
             val isFizikon = ru.mesh.expressive.data.repository.CdzFizikonClient.isFizikonUrl(effectiveUrl)
-            if (effectiveUrl.contains("gosuslugi.ru") && !isChallenge && !isFizikon) {
+            if (!isChallenge && !isFizikon) {
+                // Launcher/material URLs must be resolved by the authenticated WebView.
+                // The native CDZ client only accepts a concrete /exam/challenge/{id} URL.
                 _activeTestExecutionTitle.value = title
                 _activeTestExecutionUrl.value = effectiveUrl
             } else {
