@@ -1,0 +1,29 @@
+services:
+  relay:
+    build: ../relay
+    environment:
+      MESH_PAIR_TOKEN: ${MESH_PAIR_TOKEN:?Set a long random MESH_PAIR_TOKEN}
+      MESH_RELAY_DB: /data/relay.sqlite3
+      PORT: "8080"
+    volumes:
+      - relay-data:/data
+    expose:
+      - "8080"
+    restart: unless-stopped
+
+  mcp:
+    build: ../mcp-server
+    environment:
+      MESH_PAIR_TOKEN: ${MESH_PAIR_TOKEN:?Set a long random MESH_PAIR_TOKEN}
+      MESH_RELAY_URL: http://relay:8080
+      MCP_ACCESS_TOKEN: ${MCP_ACCESS_TOKEN:?Set a unique MCP_ACCESS_TOKEN}
+      MCP_ACCESS_TOKENS: ${MCP_ACCESS_TOKENS:-}
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - relay
+    restart: unless-stopped
+
+volumes:
+  relay-data:
