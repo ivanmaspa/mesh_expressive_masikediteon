@@ -1047,47 +1047,51 @@ fun SettingsScreen(
                     aiConfig = aiStore.setActive(endpoint.id)
                 },
             )
-            Spacer(Modifier.height(18.dp))
-            SettingsSectionHeader("Подключение ChatGPT к МЭШ")
-            Text(
-                "Это отдельный мост для ChatGPT. Адрес HTTPS-сервера и код сопряжения выдаются при настройке relay. Пароли и токены МЭШ не вводить.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            )
-            OutlinedTextField(
-                value = bridgeUrl,
-                onValueChange = { bridgeUrl = it },
-                label = { Text("HTTPS URL relay-сервера") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            )
-            OutlinedTextField(
-                value = bridgeToken,
-                onValueChange = { bridgeToken = it },
-                label = { Text("Код сопряжения") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(onClick = {
-                    bridgeSessions.chatGptRelayUrl = bridgeUrl
-                    bridgeSessions.chatGptPairToken = bridgeToken
-                    Toast.makeText(context, "Настройки моста сохранены", Toast.LENGTH_SHORT).show()
-                }) { Text("Сохранить") }
-                OutlinedButton(onClick = {
-                    val intent = Intent(context, ru.mesh.expressive.service.ChatGptBridgeService::class.java)
-                    context.startForegroundService(intent)
-                    Toast.makeText(context, "Мост запускается", Toast.LENGTH_SHORT).show()
-                }, enabled = bridgeUrl.startsWith("https://") && bridgeToken.isNotBlank()) {
-                    Text("Включить")
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(18.dp))
+                    SettingsSectionHeader("Подключение ChatGPT к МЭШ")
+                    Text(
+                        "Это отдельный мост для ChatGPT. Адрес HTTPS-сервера и код сопряжения выдаются при настройке relay. Пароли и токены МЭШ не вводить.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                    OutlinedTextField(
+                        value = bridgeUrl,
+                        onValueChange = { bridgeUrl = it },
+                        label = { Text("HTTPS URL relay-сервера") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    )
+                    OutlinedTextField(
+                        value = bridgeToken,
+                        onValueChange = { bridgeToken = it },
+                        label = { Text("Код сопряжения") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(onClick = {
+                            bridgeSessions.chatGptRelayUrl = bridgeUrl
+                            bridgeSessions.chatGptPairToken = bridgeToken
+                            Toast.makeText(context, "Настройки моста сохранены", Toast.LENGTH_SHORT).show()
+                        }) { Text("Сохранить") }
+                        OutlinedButton(onClick = {
+                            val intent = Intent(context, ru.mesh.expressive.service.ChatGptBridgeService::class.java)
+                            context.startForegroundService(intent)
+                            Toast.makeText(context, "Мост запускается", Toast.LENGTH_SHORT).show()
+                        }, enabled = bridgeUrl.startsWith("https://") && bridgeToken.isNotBlank()) {
+                            Text("Включить")
+                        }
+                        OutlinedButton(onClick = {
+                            context.stopService(Intent(context, ru.mesh.expressive.service.ChatGptBridgeService::class.java))
+                        }) { Text("Выключить") }
+                    }
                 }
-                OutlinedButton(onClick = {
-                    context.stopService(Intent(context, ru.mesh.expressive.service.ChatGptBridgeService::class.java))
-                }) { Text("Выключить") }
             }
         } // end AI
 
