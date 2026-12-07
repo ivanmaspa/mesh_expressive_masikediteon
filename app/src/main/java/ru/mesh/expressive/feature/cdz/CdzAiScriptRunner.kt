@@ -231,10 +231,10 @@ internal fun buildCdzPromptText(
                 // so the AI prompt never silently drops the table itself.
                 val table = parseTable(task.answer) ?: parseQuestionTable(task.question)
                 if (table == null) {
-                    sb.append("  Таблица: структура получена, но её ячейки не удалось разобрать.\\n")
+                    sb.append("  Таблица: структура получена, но её ячейки не удалось разобрать.\n")
                 } else {
-                    sb.append("  Таблица (${table.rows} строк × ${table.columns} столбцов; координаты с нуля):\\n")
-                    sb.append("  Заголовки: строки=${if (table.columnHeaders) "да" else "нет"}, столбцы=${if (table.rowHeaders) "да" else "нет"}.\\n")
+                    sb.append("  Таблица (${table.rows} строк × ${table.columns} столбцов; координаты с нуля):\n")
+                    sb.append("  Заголовки: строки=${if (table.columnHeaders) "да" else "нет"}, столбцы=${if (table.rowHeaders) "да" else "нет"}.\n")
                     val inputCoords = mutableListOf<String>()
                     for (r in 0 until table.rows) {
                         val cols = mutableListOf<String>()
@@ -247,12 +247,12 @@ internal fun buildCdzPromptText(
                                 cols += table.value(r, c).ifBlank { "[пустая ячейка]" }
                             }
                         }
-                        sb.append("    | ").append(cols.joinToString(" | ")).append(" |\\n")
+                        sb.append("    | ").append(cols.joinToString(" | ")).append(" |\n")
                     }
                     if (mode == CdzPromptMode.SCRIPT && inputCoords.isNotEmpty()) {
                         sb.append("  Заполни все координаты полей ввода. Тип answer: объект {")
                             .append(inputCoords.joinToString(", ") { "\"$it\": \"<ответ>\"" })
-                            .append("}.\\n")
+                            .append("}.\n")
                     }
                 }
             }
