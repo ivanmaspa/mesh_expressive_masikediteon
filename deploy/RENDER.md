@@ -1,8 +1,11 @@
 # Deploy to Render
 
-This is the quickest hosted test path. It creates a public HTTPS relay and a
-public Streamable HTTP MCP service. The relay and MCP share a generated random
-pairing secret; the secret is never committed to Git.
+This is a no-cost test deployment path. It creates a public HTTPS relay and a
+public Streamable HTTP MCP service on Render's Free web-service tier. Both
+services use generated secrets; no secret is committed to Git. Free instances
+have an ephemeral filesystem and may restart or sleep, so this is for testing,
+not reliable everyday use. The phone's frequent relay polling keeps the relay
+awake and consumes the workspace's monthly free instance hours.
 
 ## Deploy
 
