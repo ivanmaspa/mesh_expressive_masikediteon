@@ -3062,6 +3062,7 @@ class MeshMainViewModel(
             val isChallenge = effectiveUrl.contains("/exam/challenge/")
             val isFizikon = ru.mesh.expressive.data.repository.CdzFizikonClient.isFizikonUrl(effectiveUrl)
             if (effectiveUrl.contains("gosuslugi.ru") && !isChallenge && !isFizikon) {
+                // Госуслуги требуют отдельного web-flow; обычные задания идут в нативный CDZ solver.
                 _activeTestExecutionTitle.value = title
                 _activeTestExecutionUrl.value = effectiveUrl
             } else {

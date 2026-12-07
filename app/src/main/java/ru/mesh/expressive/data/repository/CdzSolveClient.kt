@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.Protocol
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Retrofit
@@ -20,6 +21,7 @@ import ru.mesh.expressive.data.local.CookieJarStore
 import ru.mesh.expressive.data.local.SessionManager
 import ru.mesh.expressive.data.remote.CdzReadApi
 import ru.mesh.expressive.data.remote.CdzRefreshPayload
+import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Base64
@@ -49,28 +51,52 @@ class CdzSolveClient private constructor(
 
         private val CHALLENGE = Regex("/exam/challenge/([0-9]+)")
 
-        /** Достаёт UUID/страницу ЦДЗ из launcher-ссылки `activity_url`. */
+        /** Достаёт реальную страницу задания из launcher/activity_url, включая двойное URL-кодирование. */
         fun derivePageUrl(startUrl: String): String? {
-            val query = startUrl.substringAfter('?', "")
-            val params = LinkedHashMap<String, String>()
-            query.split('&').forEach { pair ->
-                if (pair.isBlank()) return@forEach
-                val key = runCatching {
-                    URLDecoder.decode(pair.substringBefore('='), "UTF-8")
-                }.getOrNull()
-                val value = runCatching {
-                    URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8")
-                }.getOrNull()
-                if (!key.isNullOrBlank() && value != null) params[key] = value
+            var current = startUrl.trim()
+            repeat(5) {
+                if (challengeOf(current) != null) return current
+                val rawQuery = runCatching { URI(current).rawQuery }.getOrNull()
+                    ?: current.substringAfter('?', "").substringBefore('#').takeIf { '?' in current }
+                    ?: return null
+                val params = LinkedHashMap<String, String>()
+                rawQuery.split('&').forEach { pair ->
+                    if (pair.isBlank()) return@forEach
+                    val key = decodeQueryPart(pair.substringBefore('='))
+                    val value = decodeQueryPart(pair.substringAfter('=', ""))
+                    if (key.isNotBlank()) params[key] = value
+                }
+                var activity = params.remove("activity_url")
+                    ?: params.remove("activityUrl")
+                    ?: return current.takeIf { challengeOf(it) != null }
+                repeat(3) {
+                    if (activity.startsWith("http://") || activity.startsWith("https://")) return@repeat
+                    activity = decodeQueryPart(activity)
+                }
+                if (!activity.startsWith("http://") && !activity.startsWith("https://")) return null
+                val rest = params.entries.joinToString("&") { (key, value) ->
+                    "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
+                }
+                current = activity + if (rest.isBlank()) "" else {
+                    (if ('?' in activity) "&" else "?") + rest
+                }
             }
-            val activity = params.remove("activity_url")?.takeIf {
-                it.startsWith("http://") || it.startsWith("https://")
-            } ?: return null
-            val rest = params.entries.joinToString("&") { (key, value) ->
-                "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
-            }
-            return activity + if (rest.isBlank()) "" else "?$rest"
+            return current
         }
+
+        /** Query-параметры launcher-ссылки в API-теле должны быть декодированы, а не %XX-строкой. */
+        internal fun queryParam(url: String, name: String): String {
+            val rawQuery = runCatching { URI(url).rawQuery }.getOrNull()
+                ?: url.substringAfter('?', "").substringBefore('#')
+            return rawQuery.split('&').firstNotNullOfOrNull { pair ->
+                if (decodeQueryPart(pair.substringBefore('=')) == name) {
+                    decodeQueryPart(pair.substringAfter('=', ""))
+                } else null
+            }.orEmpty()
+        }
+
+        private fun decodeQueryPart(value: String): String =
+            runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
 
         fun challengeOf(url: String): String? =
             CHALLENGE.find(url)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
@@ -94,6 +120,9 @@ class CdzSolveClient private constructor(
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            // uchebnik.mos.ru intermittently rejects negotiated HTTP/2 with HTTP 505.
+            // Pin this client to HTTP/1.1; other app APIs keep normal negotiation.
+            .protocols(listOf(Protocol.HTTP_1_1))
             .followRedirects(false)
             .followSslRedirects(false)
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -291,13 +320,7 @@ class CdzSolveClient private constructor(
         }
     }
 
-    private fun param(name: String): String {
-        val query = pageUrl.substringAfter('?', "")
-        return query.split('&')
-            .firstOrNull { it.substringBefore('=') == name }
-            ?.substringAfter('=', "")
-            .orEmpty()
-    }
+    private fun param(name: String): String = queryParam(pageUrl, name)
 
     /** Повторяет запрос один раз после переустановки сессии при 401/403/500. */
     private suspend fun <T> withSessionRetry(
@@ -337,6 +360,9 @@ class CdzSolveClient private constructor(
 
     suspend fun startAttempt(challenge: String): JsonObject =
         withContext(Dispatchers.IO) {
+            // The launcher screen may remain open long enough for the 15-minute
+            // EOM access token to expire. Refresh immediately before creating an attempt.
+            refreshSession()
             val personId = sessionManager.personId.takeIf { it > 0L }
                 ?: sessionManager.studentId.takeIf { it > 0L }
                 ?: sessionManager.profileId.toLongOrNull()?.takeIf { it > 0L }
@@ -372,8 +398,17 @@ class CdzSolveClient private constructor(
                 )
             }
             if (!response.isSuccessful) {
-                response.errorBody()?.close()
-                throw CdzSolveException("Не удалось начать попытку (HTTP ${response.code()}).")
+                val errorText = response.errorBody()?.string().orEmpty()
+                val serverMessage = runCatching {
+                    val error = JsonParser.parseString(errorText).asJsonObject
+                    listOf("message", "error", "detail", "description")
+                        .firstNotNullOfOrNull { key ->
+                            error.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+                                ?.takeIf { it.isNotBlank() }
+                        }
+                }.getOrNull()
+                val suffix = serverMessage?.take(240)?.let { ": $it" }.orEmpty()
+                throw CdzSolveException("Не удалось начать попытку (HTTP ${response.code()})$suffix.")
             }
             JsonParser.parseString(response.body()?.string().orEmpty()).asJsonObject
         }

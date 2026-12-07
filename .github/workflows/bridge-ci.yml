@@ -1,0 +1,41 @@
+name: ChatGPT Bridge CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "relay/**"
+      - "mcp-server/**"
+      - ".github/workflows/bridge-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "relay/**"
+      - "mcp-server/**"
+      - ".github/workflows/bridge-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install relay
+        run: pip install -e "./relay"
+      - name: Test relay
+        run: pytest -q relay/tests
+      - name: Install MCP server
+        run: pip install -e "./mcp-server"
+      - name: Test MCP authentication
+        run: pytest -q mcp-server/tests
+      - name: Compile Python packages
+        run: python -m compileall -q relay/src mcp-server/src
+      - name: Build relay image
+        run: docker build -t mesh-expressive-relay ./relay
+      - name: Build MCP image
+        run: docker build -t mesh-expressive-mcp ./mcp-server

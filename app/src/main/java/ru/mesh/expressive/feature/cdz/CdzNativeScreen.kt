@@ -166,12 +166,11 @@ fun CdzNativeScreen(
                 }
                 val answer = aiResult.getOrThrow()
                 aiScriptText = answer
-                val report = viewModel.applyAndSaveAiScriptAnswers(answer)
-                aiReport = report
+                aiReport = null
                 aiSheetVisible = true
-                val message = report.fatalError
-                    ?: "ИИ сохранил ${report.savedCount} из ${report.totalAttempted}"
-                snackbar.showSnackbar(message)
+                snackbar.showSnackbar(
+                    "ИИ подготовил ответы. Проверьте их и нажмите «Применить» для сохранения."
+                )
             } finally {
                 aiSolving = false
             }
