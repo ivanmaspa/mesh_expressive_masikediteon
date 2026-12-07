@@ -66,9 +66,13 @@ class CdzSolveClient private constructor(
                     val value = decodeQueryPart(pair.substringAfter('=', ""))
                     if (key.isNotBlank()) params[key] = value
                 }
-                val activity = params.remove("activity_url")
+                var activity = params.remove("activity_url")
                     ?: params.remove("activityUrl")
                     ?: return current.takeIf { challengeOf(it) != null }
+                repeat(3) {
+                    if (activity.startsWith("http://") || activity.startsWith("https://")) return@repeat
+                    activity = decodeQueryPart(activity)
+                }
                 if (!activity.startsWith("http://") && !activity.startsWith("https://")) return null
                 val rest = params.entries.joinToString("&") { (key, value) ->
                     "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
