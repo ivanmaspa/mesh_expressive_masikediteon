@@ -2,7 +2,7 @@
 name = "mesh-expressive-relay"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.8", "pytest>=8.0"]
+dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.8", "pytest>=8.0", "httpx2>=0.1.0"]
 
 [project.scripts]
 mesh-relay = "mesh_relay.app:main"
