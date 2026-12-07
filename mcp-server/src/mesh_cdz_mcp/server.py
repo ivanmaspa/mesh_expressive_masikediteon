@@ -1,117 +1,84 @@
-"""MCP facade for a paired Android МЭШ Expressive bridge.
-
-The Android app remains the sole holder of МЭШ cookies and access tokens.
-This process only forwards authenticated, narrowly-scoped commands.
-"""
+"""ChatGPT MCP facade. The relay carries commands; МЭШ credentials stay on Android."""
 from __future__ import annotations
-
-import json
-import os
+import asyncio, json, os
 from typing import Any
-
 import httpx
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("mesh-expressive-cdz")
-BRIDGE_URL = os.environ.get("MESH_BRIDGE_URL", "").rstrip("/")
-BRIDGE_TOKEN = os.environ.get("MESH_BRIDGE_TOKEN", "")
+RELAY_URL = os.environ.get("MESH_RELAY_URL", "").rstrip("/")
+PAIR_TOKEN = os.environ.get("MESH_PAIR_TOKEN", "")
 
+async def call_phone(operation: str, payload: dict[str, Any] | None = None) -> Any:
+    if not RELAY_URL or not PAIR_TOKEN:
+        raise RuntimeError("Set MESH_RELAY_URL and MESH_PAIR_TOKEN, then pair the Android app.")
+    headers = {"Authorization": f"Bearer {PAIR_TOKEN}"}
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        created = await client.post(f"{RELAY_URL}/v1/commands",
+            json={"operation": operation, "payload": payload or {}}, headers=headers)
+        created.raise_for_status()
+        command_id = created.json()["id"]
+        for _ in range(60):
+            await asyncio.sleep(2)
+            status = await client.get(f"{RELAY_URL}/v1/commands/{command_id}", headers=headers)
+            status.raise_for_status()
+            body = status.json()
+            if body["state"] == "done":
+                result = body.get("response") or {}
+                if result.get("error"): raise RuntimeError(result["error"])
+                return result.get("result", {})
+            if body["state"] in {"expired", "failed"}:
+                raise TimeoutError("The phone did not process the command.")
+    raise TimeoutError("Timed out. Is the Android bridge enabled and online?")
 
-class BridgeNotConfigured(RuntimeError):
-    pass
-
-
-async def call_phone(path: str, payload: dict[str, Any] | None = None) -> Any:
-    if not BRIDGE_URL or not BRIDGE_TOKEN:
-        raise BridgeNotConfigured(
-            "Android bridge is not paired. Open МЭШ Expressive → Settings → "
-            "ChatGPT bridge and pair this MCP server first."
-        )
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        response = await client.post(
-            f"{BRIDGE_URL}/v1/{path.lstrip('/')}",
-            json=payload or {},
-            headers={"Authorization": f"Bearer {BRIDGE_TOKEN}"},
-        )
-        response.raise_for_status()
-        return response.json()
-
+def validate_url(value: str) -> None:
+    if not value.startswith("https://uchebnik.mos.ru/") or "/exam/challenge/" not in value:
+        raise ValueError("Only uchebnik.mos.ru challenge URLs are accepted")
 
 @mcp.tool()
 async def cdz_list() -> str:
-    """List CDZ assignments available in the currently signed-in app profile."""
-    return json.dumps(await call_phone("cdz/list"), ensure_ascii=False)
-
+    """List CDZ assignments available in the signed-in МЭШ Expressive app."""
+    return json.dumps(await call_phone("cdz_list"), ensure_ascii=False)
 
 @mcp.tool()
 async def cdz_get(challenge_url: str) -> str:
-    """Fetch a CDZ task, including task text, choices and image/material URLs.
-
-    challenge_url must be a task URL already obtained from cdz_list.
-    """
-    if "uchebnik.mos.ru" not in challenge_url or "/exam/challenge/" not in challenge_url:
-        raise ValueError("Only a challenge URL returned by cdz_list is accepted.")
-    return json.dumps(
-        await call_phone("cdz/get", {"challenge_url": challenge_url}),
-        ensure_ascii=False,
-    )
-
+    """Read a CDZ challenge and its task content."""
+    validate_url(challenge_url)
+    return json.dumps(await call_phone("cdz_get", {"challenge_url": challenge_url}), ensure_ascii=False)
 
 @mcp.tool()
 async def cdz_start(challenge_url: str) -> str:
     """Start a CDZ attempt in the signed-in app profile."""
-    if "uchebnik.mos.ru" not in challenge_url or "/exam/challenge/" not in challenge_url:
-        raise ValueError("Only a challenge URL returned by cdz_list is accepted.")
-    return json.dumps(
-        await call_phone("cdz/start", {"challenge_url": challenge_url}),
-        ensure_ascii=False,
-    )
-
+    validate_url(challenge_url)
+    return json.dumps(await call_phone("cdz_start", {"challenge_url": challenge_url}), ensure_ascii=False)
 
 @mcp.tool()
-async def cdz_save_answers(attempt_id: str, answers: list[dict[str, Any]]) -> str:
-    """Save answers to an active attempt. Does not complete/submit the attempt."""
-    if not attempt_id.strip() or not answers:
-        raise ValueError("attempt_id and at least one answer are required.")
-    return json.dumps(
-        await call_phone("cdz/save-answers", {
-            "attempt_id": attempt_id,
-            "answers": answers,
-        }),
-        ensure_ascii=False,
-    )
-
+async def cdz_save_answers(challenge_url: str, attempt_id: str, answers: list[dict[str, Any]]) -> str:
+    """Save task answers. This does not complete the attempt."""
+    validate_url(challenge_url)
+    if not attempt_id.strip() or not answers: raise ValueError("attempt_id and answers are required")
+    return json.dumps(await call_phone("cdz_save_answers", {
+        "challenge_url": challenge_url, "attempt_id": attempt_id, "answers": answers
+    }), ensure_ascii=False)
 
 @mcp.tool()
-async def cdz_complete(attempt_id: str, confirm: bool = False) -> str:
-    """Complete an attempt only when confirm=true is explicitly supplied."""
-    if not confirm:
-        return "Not completed. Ask the user for explicit confirmation, then call again with confirm=true."
-    if not attempt_id.strip():
-        raise ValueError("attempt_id is required.")
-    return json.dumps(
-        await call_phone("cdz/complete", {"attempt_id": attempt_id}),
-        ensure_ascii=False,
-    )
-
+async def cdz_complete(challenge_url: str, attempt_id: str, confirm: bool = False) -> str:
+    """Complete only after the user explicitly confirms with confirm=true."""
+    validate_url(challenge_url)
+    if not confirm: return "Not completed. Explicit user confirmation is required."
+    return json.dumps(await call_phone("cdz_complete", {
+        "challenge_url": challenge_url, "attempt_id": attempt_id
+    }), ensure_ascii=False)
 
 @mcp.tool()
 async def cdz_result(challenge_url: str, attempt_id: str) -> str:
-    """Fetch the official result and score for a completed CDZ attempt."""
-    if "uchebnik.mos.ru" not in challenge_url or "/exam/challenge/" not in challenge_url:
-        raise ValueError("Only a challenge URL returned by cdz_list is accepted.")
-    return json.dumps(
-        await call_phone("cdz/result", {
-            "challenge_url": challenge_url,
-            "attempt_id": attempt_id,
-        }),
-        ensure_ascii=False,
-    )
-
+    """Fetch the official result and score."""
+    validate_url(challenge_url)
+    return json.dumps(await call_phone("cdz_result", {
+        "challenge_url": challenge_url, "attempt_id": attempt_id
+    }), ensure_ascii=False)
 
 def main() -> None:
     mcp.run()
 
-
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__": main()
