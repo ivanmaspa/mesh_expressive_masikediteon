@@ -360,6 +360,9 @@ class CdzSolveClient private constructor(
 
     suspend fun startAttempt(challenge: String): JsonObject =
         withContext(Dispatchers.IO) {
+            // The launcher screen may remain open long enough for the 15-minute
+            // EOM access token to expire. Refresh immediately before creating an attempt.
+            refreshSession()
             val personId = sessionManager.personId.takeIf { it > 0L }
                 ?: sessionManager.studentId.takeIf { it > 0L }
                 ?: sessionManager.profileId.toLongOrNull()?.takeIf { it > 0L }
@@ -395,8 +398,17 @@ class CdzSolveClient private constructor(
                 )
             }
             if (!response.isSuccessful) {
-                response.errorBody()?.close()
-                throw CdzSolveException("Не удалось начать попытку (HTTP ${response.code()}).")
+                val errorText = response.errorBody()?.string().orEmpty()
+                val serverMessage = runCatching {
+                    val error = JsonParser.parseString(errorText).asJsonObject
+                    listOf("message", "error", "detail", "description")
+                        .firstNotNullOfOrNull { key ->
+                            error.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+                                ?.takeIf { it.isNotBlank() }
+                        }
+                }.getOrNull()
+                val suffix = serverMessage?.take(240)?.let { ": $it" }.orEmpty()
+                throw CdzSolveException("Не удалось начать попытку (HTTP ${response.code()})$suffix.")
             }
             JsonParser.parseString(response.body()?.string().orEmpty()).asJsonObject
         }
