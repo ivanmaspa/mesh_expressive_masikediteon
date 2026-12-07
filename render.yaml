@@ -5,17 +5,13 @@ services:
     runtime: docker
     rootDir: relay
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
     healthCheckPath: /health
-    disk:
-      name: mesh-cdz-relay-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: MESH_PAIR_TOKEN
         generateValue: true
       - key: MESH_RELAY_DB
-        value: /data/relay.sqlite3
+        value: /tmp/relay.sqlite3
       - key: PORT
         value: "8080"
 
@@ -24,7 +20,7 @@ services:
     runtime: docker
     rootDir: mcp-server
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
     envVars:
       - key: MESH_PAIR_TOKEN
         fromService:
