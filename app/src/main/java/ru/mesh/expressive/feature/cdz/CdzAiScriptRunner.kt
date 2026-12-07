@@ -225,11 +225,11 @@ internal fun buildCdzPromptText(
                     sb.append("  Тип answer: словарь {$gHints}\n")
                 }
             }
-            task.type == "answer/table" || parseQuestionTable(task.question) != null -> {
+            task.type == "answer/table" || parseQuestionTable(task.question, task.answer) != null -> {
                 // Usually the table is stored in answer.options[].content[].table.
                 // Some assignments put it in question_elements instead; support both
                 // so the AI prompt never silently drops the table itself.
-                val table = parseTable(task.answer) ?: parseQuestionTable(task.question)
+                val table = parseTable(task.answer) ?: parseQuestionTable(task.question, task.answer)
                 if (table == null) {
                     sb.append("  Таблица: структура получена, но её ячейки не удалось разобрать.\n")
                 } else {
@@ -387,7 +387,7 @@ internal fun parseAiScriptResponse(rawScript: String, tasks: List<CdzTask>): Cdz
  * Fallback for assignments whose table markup is embedded in question_elements
  * instead of answer.options[].content[].table.
  */
-private fun parseQuestionTable(question: JSONArray): CdzTable? {
+private fun parseQuestionTable(question: JSONArray, answer: JSONObject): CdzTable? {
     fun findTable(value: Any?): JSONObject? {
         when (value) {
             is JSONObject -> {
@@ -409,7 +409,11 @@ private fun parseQuestionTable(question: JSONArray): CdzTable? {
     }
 
     val tableJson = findTable(question) ?: return null
-    return parseTable(JSONObject().put("table", tableJson))
+    return parseTable(
+        JSONObject()
+            .put("table", tableJson)
+            .put("cell_types", answer.optJSONObject("cell_types")),
+    )
 }
 
 private fun parseScriptEntries(jsonText: String): List<Pair<Int, Any?>>? {
