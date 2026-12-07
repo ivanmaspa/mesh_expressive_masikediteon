@@ -18,6 +18,22 @@ PAIR_TOKEN = os.environ.get("MESH_PAIR_TOKEN", "")
 MCP_ACCESS_TOKEN = os.environ.get("MCP_ACCESS_TOKEN", "")
 
 
+def configured_access_tokens() -> set[str]:
+    """Load legacy and per-client bearer tokens from environment variables."""
+    values = [MCP_ACCESS_TOKEN]
+    values.extend(os.environ.get("MCP_ACCESS_TOKENS", "").split(","))
+    return {value.strip() for value in values if value.strip()}
+
+
+def is_authorized(authorization: str, allowed_tokens: set[str] | None = None) -> bool:
+    """Compare a bearer credential against every configured client token."""
+    if not authorization.startswith("Bearer "):
+        return False
+    supplied = authorization[7:]
+    tokens = configured_access_tokens() if allowed_tokens is None else allowed_tokens
+    return bool(supplied) and any(hmac.compare_digest(supplied, token) for token in tokens)
+
+
 class BearerAuthMiddleware:
     """Require a separate bearer token before exposing any MCP HTTP endpoint."""
 
@@ -28,8 +44,7 @@ class BearerAuthMiddleware:
         if scope["type"] == "http":
             headers = dict(scope.get("headers", []))
             supplied = headers.get(b"authorization", b"").decode("latin-1")
-            expected = f"Bearer {MCP_ACCESS_TOKEN}"
-            if not MCP_ACCESS_TOKEN or not hmac.compare_digest(supplied, expected):
+            if not is_authorized(supplied):
                 body = b'{"error":"unauthorized"}'
                 await send({
                     "type": "http.response.start",
@@ -151,8 +166,8 @@ async def cdz_result(challenge_url: str, attempt_id: str) -> str:
 
 
 def main() -> None:
-    if not MCP_ACCESS_TOKEN:
-        raise RuntimeError("MCP_ACCESS_TOKEN is required; refusing to start an unauthenticated MCP server.")
+    if not configured_access_tokens():
+        raise RuntimeError("Set MCP_ACCESS_TOKEN or MCP_ACCESS_TOKENS; refusing to start an unauthenticated MCP server.")
     app = BearerAuthMiddleware(mcp.streamable_http_app())
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
 
