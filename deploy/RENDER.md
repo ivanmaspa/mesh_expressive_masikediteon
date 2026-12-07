@@ -3,16 +3,17 @@
 This is a no-cost test deployment path. It creates a public HTTPS relay and a
 public Streamable HTTP MCP service on Render's Free web-service tier. Both
 services use generated secrets; no secret is committed to Git. Free instances
-have an ephemeral filesystem and may restart or sleep, so this is for testing,
-not reliable everyday use. The phone's frequent relay polling keeps the relay
-awake and consumes the workspace's monthly free instance hours.
+have an ephemeral filesystem and may restart or sleep. The relay queue is stored
+under `/tmp`, so pending commands and results can be lost on restart or spin-down.
+This is for testing, not reliable everyday use. Frequent phone polling may keep
+the relay awake and consumes the workspace's monthly free instance hours.
 
 ## Deploy
 
 1. Open Render and choose **New → Blueprint**.
 2. Select this repository and branch `feature/chatgpt-cdz-mcp-bridge`.
 3. Render reads `render.yaml` and creates `mesh-cdz-relay` and
-   `mesh-cdz-mcp`. The relay uses a persistent disk for its SQLite queue.
+   `mesh-cdz-mcp`. The relay stores its SQLite queue under `/tmp`, which is ephemeral on Render Free. Queue data can disappear when the instance restarts or spins down.
 4. Wait until both services are healthy.
 
 ## Pair the Android app
