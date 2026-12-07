@@ -28,6 +28,10 @@ def db() -> Iterator[sqlite3.Connection]:
             result TEXT, created REAL NOT NULL, updated REAL NOT NULL
         )""")
         yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
     finally:
         con.close()
 
