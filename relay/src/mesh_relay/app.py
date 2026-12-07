@@ -6,6 +6,8 @@ import secrets
 import sqlite3
 import time
 from pathlib import Path
+from contextlib import contextmanager
+from collections.abc import Iterator
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
@@ -16,14 +18,18 @@ PAIR_TOKEN = os.environ.get("MESH_PAIR_TOKEN", "")
 app = FastAPI(title="МЭШ Expressive secure relay", version="0.1.0")
 
 
-def db() -> sqlite3.Connection:
+@contextmanager
+def db() -> Iterator[sqlite3.Connection]:
     con = sqlite3.connect(DB, timeout=15)
     con.row_factory = sqlite3.Row
-    con.execute("""CREATE TABLE IF NOT EXISTS commands (
-        id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL,
-        result TEXT, created REAL NOT NULL, updated REAL NOT NULL
-    )""")
-    return con
+    try:
+            con.execute("""CREATE TABLE IF NOT EXISTS commands (
+            id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL,
+            result TEXT, created REAL NOT NULL, updated REAL NOT NULL
+        )""")
+        yield con
+    finally:
+        con.close()
 
 
 def authorize(value: str | None) -> None:
