@@ -1,0 +1,38 @@
+# Render Blueprint: deploy relay + remote MCP server.
+# Render creates one shared random pairing token for both services.
+services:
+  - type: web
+    name: mesh-cdz-relay
+    runtime: docker
+    rootDir: relay
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: mesh-cdz-relay-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: MESH_PAIR_TOKEN
+        generateValue: true
+      - key: MESH_RELAY_DB
+        value: /data/relay.sqlite3
+      - key: PORT
+        value: "8080"
+
+  - type: web
+    name: mesh-cdz-mcp
+    runtime: docker
+    rootDir: mcp-server
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    envVars:
+      - key: MESH_PAIR_TOKEN
+        fromService:
+          type: web
+          name: mesh-cdz-relay
+          envVarKey: MESH_PAIR_TOKEN
+      - key: MESH_RELAY_URL
+        value: https://mesh-cdz-relay.onrender.com
+      - key: PORT
+        value: "8000"
