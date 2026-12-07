@@ -112,6 +112,15 @@ class SessionManager(context: Context) {
         get() = prefs.getBoolean("bypass_vpn_for_network", false)
         set(value) = prefs.edit().putBoolean("bypass_vpn_for_network", value).apply()
 
+    /** ChatGPT relay settings; pairing token is stored in encrypted preferences. */
+    var chatGptRelayUrl: String?
+        get() = prefs.getString("chatgpt_relay_url", null)
+        set(value) = prefs.edit().putString("chatgpt_relay_url", value?.trim()).apply()
+
+    var chatGptPairToken: String?
+        get() = prefs.getString("chatgpt_pair_token", null)
+        set(value) = prefs.edit().putString("chatgpt_pair_token", value?.trim()).apply()
+
     /** OpenAI-совместимые API и их ключи. Хранится в зашифрованных prefs. */
     var aiEndpointsJson: String?
         get() = prefs.getString("ai_endpoints_json", null)
